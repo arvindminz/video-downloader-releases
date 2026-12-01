@@ -1,0 +1,237 @@
+name: Auto-Update README Releases
+
+on:
+  release:
+    types: [published, edited, released, created]
+  workflow_dispatch:
+  schedule:
+    # Safety net: GitHub sometimes skips release events when only an asset file is uploaded
+    - cron: '0 */6 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-readme-releases
+  cancel-in-progress: true
+
+jobs:
+  sync-readme-releases:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Fetch release APKs and update README.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          node << 'EOF'
+          const fs = require('fs');
+
+          const repo = process.env.REPO || 'arvindminz/video-downloader-releases';
+          const token = process.env.GITHUB_TOKEN;
+          const headers = {
+            'Accept': 'application/vnd.github+json',
+            'User-Agent': 'readme-release-sync-action',
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+          };
+
+          function parseVersion(filename, releaseTag) {
+            const match = filename.match(/v?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?/i)
+              || (releaseTag ? releaseTag.match(/v?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?/i) : null);
+            if (match) {
+              const parts = [
+                parseInt(match[1], 10),
+                parseInt(match[2], 10),
+                parseInt(match[3], 10),
+                match[4] ? parseInt(match[4], 10) : 0,
+              ];
+              const label = match[4]
+                ? `v${parts[0]}.${parts[1]}.${parts[2]}.${parts[3]}`
+                : `v${parts[0]}.${parts[1]}.${parts[2]}`;
+              return { label, parts, isInitialFallback: false };
+            }
+            if (filename.toLowerCase() === 'app-release.apk') {
+              return { label: 'v1.0.0', parts: [1, 0, 0, 0], isInitialFallback: true };
+            }
+            return { label: filename.replace(/\.apk$/i, ''), parts: [0, 0, 0, 0], isInitialFallback: false };
+          }
+
+          function compareVersionsDesc(a, b) {
+            for (let i = 0; i < 4; i++) {
+              if (b.version.parts[i] !== a.version.parts[i]) {
+                return b.version.parts[i] - a.version.parts[i];
+              }
+            }
+            return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+          }
+
+          function formatSizeMB(bytes) {
+            return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+          }
+
+          function formatDate(iso) {
+            return (iso || '').slice(0, 10) || 'Unknown';
+          }
+
+          function escapeBadge(text) {
+            return encodeURIComponent(text.replace(/-/g, '--').replace(/_/g, '__').replace(/ /g, '_'));
+          }
+
+          function replaceMarkerSection(content, markerName, replacement) {
+            const startTag = `<!-- ${markerName}:START -->`;
+            const endTag = `<!-- ${markerName}:END -->`;
+            const startIdx = content.indexOf(startTag);
+            const endIdx = content.indexOf(endTag);
+            if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
+              throw new Error(`Missing README markers for ${markerName}`);
+            }
+            return (
+              content.slice(0, startIdx + startTag.length) +
+              replacement +
+              content.slice(endIdx)
+            );
+          }
+
+          async function main() {
+            const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100`, { headers });
+            if (!res.ok) {
+              throw new Error(`GitHub API error: ${res.status} ${await res.text()}`);
+            }
+            const releases = await res.json();
+            const seenUrls = new Set();
+            const apks = [];
+
+            for (const rel of releases) {
+              if (rel.draft) continue;
+              for (const asset of rel.assets || []) {
+                if (!asset.name || !asset.name.toLowerCase().endsWith('.apk')) continue;
+                if (seenUrls.has(asset.browser_download_url)) continue;
+                seenUrls.add(asset.browser_download_url);
+                apks.push({
+                  name: asset.name,
+                  sizeBytes: asset.size || 0,
+                  sizeLabel: formatSizeMB(asset.size || 0),
+                  date: formatDate(asset.updated_at || asset.created_at || rel.published_at),
+                  updatedAt: asset.updated_at || asset.created_at || rel.published_at || '',
+                  url: asset.browser_download_url,
+                  releaseTag: rel.tag_name || 'Downloader',
+                  releaseUrl: rel.html_url || `https://github.com/${repo}/releases/tag/Downloader`,
+                  version: parseVersion(asset.name, rel.tag_name),
+                });
+              }
+            }
+
+            if (apks.length === 0) {
+              console.log('No APK assets found across releases. Skipping README update.');
+              return;
+            }
+
+            apks.sort(compareVersionsDesc);
+            const latest = apks[0];
+            const recentCount = Math.min(apks.length, 4);
+            const recentApks = apks.slice(0, recentCount);
+            const archiveApks = apks.slice(recentCount);
+
+            const latestBadgeUrl = `https://img.shields.io/badge/Latest_Release-${escapeBadge(latest.version.label + ' (' + latest.sizeLabel + ')')}-10B981?style=for-the-badge&logo=github&logoColor=white`;
+            const downloadBtnBadgeUrl = `https://img.shields.io/badge/Download_APK-${escapeBadge(latest.version.label + ' (Latest)')}-10B981?style=for-the-badge&logo=android&logoColor=white`;
+
+            const latestSection = `
+          ### 🚀 Latest Stable Release — \`${latest.version.label}\`
+
+          | Detail | Specification |
+          | :--- | :--- |
+          | **Version** | **\`${latest.version.label}\`** *(Latest Stable)* |
+          | **APK Filename** | \`${latest.name}\` |
+          | **File Size** | **${latest.sizeLabel}** |
+          | **Release Date** | \`${latest.date}\` |
+          | **Minimum Android** | Android 8.0 (Oreo / API 26) or higher |
+          | **Direct Download** | [![Download ${latest.version.label} APK](${downloadBtnBadgeUrl})](${latest.url}) |
+          | **GitHub Release Page** | [View \`${latest.releaseTag}\` Release Tag (All ${apks.length} APKs)](${latest.releaseUrl}) |
+          `.replace(/^ {10}/gm, '');
+
+            const recentRows = recentApks.map((apk, idx) => {
+              const icon = idx === 0 ? '🚀' : '📦';
+              const status = idx === 0 ? '**Latest**' : 'Previous';
+              return `| ${icon} **\`${apk.version.label}\`** | ${status} | \`${apk.date}\` | \`${apk.sizeLabel}\` | \`${apk.name}\` | [⬇ Download \`${apk.version.label}\`](${apk.url}) |`;
+            }).join('\n');
+
+            let allReleasesSection = `
+          ### 🔹 Latest & Recent Releases
+
+          | Version | Status | Release Date | Size | APK File | Direct Download |
+          | :--- | :--- | :--- | :--- | :--- | :--- |
+          ${recentRows}
+          `.replace(/^ {10}/gm, '');
+
+            if (archiveApks.length > 0) {
+              const oldestArchive = archiveApks[archiveApks.length - 1];
+              const newestArchive = archiveApks[0];
+              const archiveRows = archiveApks.map((apk) => {
+                const icon = apk.version.isInitialFallback ? '🗄️' : '📦';
+                const labelSuffix = apk.version.isInitialFallback ? ' *(Initial)*' : '';
+                return `| ${icon} **\`${apk.version.label}\`**${labelSuffix} | \`${apk.date}\` | \`${apk.sizeLabel}\` | \`${apk.name}\` | [⬇ Download \`${apk.version.label}\`](${apk.url}) |`;
+              }).join('\n');
+
+              allReleasesSection += `
+          ### 🗄️ Earlier Previous Versions (\`${newestArchive.version.label}\` – \`${oldestArchive.version.label}\`)
+
+          <details>
+          <summary><strong>📂 Expand ${archiveApks.length} Earlier Previous Versions (<code>${newestArchive.version.label}</code> down to <code>${oldestArchive.version.label}</code>)</strong></summary>
+
+          <br />
+
+          | Version | Release Date | Size | APK File | Direct Download |
+          | :--- | :--- | :--- | :--- | :--- |
+          ${archiveRows}
+
+          > **⚠️ Downgrading to a Previous Version:** Android does not allow installing an older APK version directly over a newer version. Uninstall the current app first (your downloaded files inside \`Download/VideoDownloader\` remain untouched), then install the older APK.
+
+          </details>
+          `.replace(/^ {10}/gm, '');
+            }
+
+            let readme = fs.readFileSync('README.md', 'utf8');
+            readme = replaceMarkerSection(
+              readme,
+              'LATEST_BADGE',
+              `\n[![Latest Version](${latestBadgeUrl})](${latest.url})\n`
+            );
+            readme = replaceMarkerSection(
+              readme,
+              'QUICK_NAV_LATEST',
+              `<a href="#-download-latest-version"><strong>⬇ Download Latest (${latest.version.label})</strong></a>`
+            );
+            readme = replaceMarkerSection(readme, 'LATEST_RELEASE', latestSection);
+            readme = replaceMarkerSection(readme, 'ALL_RELEASES', allReleasesSection);
+            readme = replaceMarkerSection(
+              readme,
+              'INSTALL_LATEST_LINK',
+              `**[Download \`${latest.version.label}\` (Latest)](${latest.url})**`
+            );
+
+            fs.writeFileSync('README.md', readme, 'utf8');
+            console.log(`Synced README.md with ${apks.length} APK releases (Latest: ${latest.version.label}).`);
+          }
+
+          main().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
+
+      - name: Commit updated README.md if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet README.md; then
+            echo "README.md is already up to date."
+          else
+            git add README.md
+            git commit -m "docs: auto-sync README.md with latest APK releases [skip ci]"
+            git push
+          fi
