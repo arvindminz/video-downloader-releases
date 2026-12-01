@@ -4,7 +4,9 @@
 ### Native Android Media Downloader, Chrome-Class In-App Browser & Cinema ExoPlayer Suite
 
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/arvindminz/video-downloader-releases/releases/tag/Downloader)
+<!-- LATEST_BADGE:START -->
 [![Latest Version](https://img.shields.io/badge/Latest_Release-v1.1.9_(55.5_MB)-10B981?style=for-the-badge&logo=github&logoColor=white)](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.9.apk)
+<!-- LATEST_BADGE:END -->
 [![Kotlin](https://img.shields.io/badge/Kotlin-100%25-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20M3-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![Engine](https://img.shields.io/badge/Engine-yt--dlp%20%2B%20FFmpeg-FF0000?style=for-the-badge&logo=ffmpeg&logoColor=white)](https://github.com/yt-dlp/yt-dlp)
@@ -15,7 +17,7 @@
 **A fast, modern, native Android application built with Jetpack Compose Material 3 for high-speed multi-quality video & audio downloading (up to 4K UHD), real-time playlist extraction, Chrome-style in-app browsing, gesture-driven Media3 ExoPlayer playback, and cloud OTA updates.**
 
 <p>
-  <a href="#-download-latest-version"><strong>⬇ Download Latest (v1.1.9)</strong></a> •
+  <!-- QUICK_NAV_LATEST:START --><a href="#-download-latest-version"><strong>⬇ Download Latest (v1.1.9)</strong></a><!-- QUICK_NAV_LATEST:END --> •
   <a href="#-previous-versions--all-apk-releases"><strong>📦 Previous Versions</strong></a> •
   <a href="#-app-screenshots"><strong>📸 Screenshots</strong></a> •
   <a href="#-key-features"><strong>✨ Features</strong></a> •
@@ -30,22 +32,24 @@
 
 ## 📥 Download Latest Version
 
-> **Recommended for all users.** All official APK builds are hosted on the [`Downloader` GitHub Release](https://github.com/arvindminz/video-downloader-releases/releases/tag/Downloader). Starting from `v1.1.7`, the APK size was optimized from **~205 MB down to ~55.5 MB** (~73% smaller download!).
+> **Recommended for all users.** All official APK builds are hosted on the [`Downloader` GitHub Release](https://github.com/arvindminz/video-downloader-releases/releases/tag/Downloader). This section updates automatically via GitHub Actions whenever a new APK version is uploaded.
 
+<!-- LATEST_RELEASE:START -->
 ### 🚀 Latest Stable Release — `v1.1.9`
 
 | Detail | Specification |
 | :--- | :--- |
 | **Version** | **`v1.1.9`** *(Latest Stable)* |
 | **APK Filename** | `VideoDownloader.v1.1.9.apk` |
-| **File Size** | **55.5 MB** *(Optimized lightweight build)* |
+| **File Size** | **55.5 MB** |
 | **Release Date** | `2026-11-27` |
 | **Minimum Android** | Android 8.0 (Oreo / API 26) or higher |
 | **Direct Download** | [![Download v1.1.9 APK](https://img.shields.io/badge/Download_APK-v1.1.9_(Latest)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.9.apk) |
 | **GitHub Release Page** | [View `Downloader` Release Tag (All 11 APKs)](https://github.com/arvindminz/video-downloader-releases/releases/tag/Downloader) |
+<!-- LATEST_RELEASE:END -->
 
-#### ✨ Highlights in `v1.1.9`
-- **Optimized 55.5 MB APK**: ~73% smaller package footprint compared to earlier `v1.1.0–v1.1.6` builds while retaining full `yt-dlp` & `FFmpeg` support.
+#### ✨ Highlights in the Latest Release
+- **Optimized ~55.5 MB APK**: ~73% smaller package footprint compared to earlier `v1.1.0–v1.1.6` builds while retaining full `yt-dlp` & `FFmpeg` support.
 - **Cinema-Grade ExoPlayer & Background Audio**: Seamless background audio playback with Android `MediaSession` status-bar controls (Prev, Play/Pause, Next, Seekbar, Close), persistent audio on Back press, double-tap ±10s seek, pinch-to-zoom, drag-and-drop playlist reordering, and scroll-up reveal Now Playing card.
 - **Smart Storage Sync & Zero-Duplicate Engine**: Strictly isolates downloads inside `Internal Storage > Download > VideoDownloader`, automatically deduplicates file cards, auto-purges externally deleted files, and uses a multi-tier thumbnail engine (remote artwork + local video-frame extraction + embedded ID3 album art).
 - **Smart Search & Input Overlay**: Dynamic Paste/Clear clipboard button, 2-column vertical history grid, and full Light/Dark Material 3 theme support.
@@ -55,37 +59,39 @@
 
 ## 📦 Previous Versions & All APK Releases
 
-Every released APK from [`releases/tag/Downloader`](https://github.com/arvindminz/video-downloader-releases/releases/tag/Downloader) is available below for direct download—newest at the top.
+Every released APK from [`releases/tag/Downloader`](https://github.com/arvindminz/video-downloader-releases/releases/tag/Downloader) is listed automatically below—newest at the top.
 
-### 🔹 Recent Compact Builds (`v1.1.7` – `v1.1.9` · ~55.5 MB)
+<!-- ALL_RELEASES:START -->
+### 🔹 Latest & Recent Releases
 
 | Version | Status | Release Date | Size | APK File | Direct Download |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 🚀 **`v1.1.9`** | **Latest** | `2026-11-27` | `55.5 MB` | `VideoDownloader.v1.1.9.apk` | [⬇ Download `v1.1.9`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.9.apk) |
 | 📦 **`v1.1.8`** | Previous | `2026-11-26` | `55.5 MB` | `VideoDownloader.v1.1.8.apk` | [⬇ Download `v1.1.8`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.8.apk) |
 | 📦 **`v1.1.7`** | Previous | `2026-11-26` | `55.5 MB` | `VideoDownloader.v1.1.7.apk` | [⬇ Download `v1.1.7`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.7.apk) |
+| 📦 **`v1.1.6`** | Previous | `2026-11-23` | `205.1 MB` | `VideoDownloader.v1.1.6.apk` | [⬇ Download `v1.1.6`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.6.apk) |
 
-### 🗄️ Earlier Legacy Universal Builds (`v1.0.0` – `v1.1.6` · ~205 MB)
+### 🗄️ Earlier Previous Versions (`v1.1.5` – `v1.0.0`)
 
 <details>
-<summary><strong>📂 Expand All Previous Versions (<code>v1.1.6</code> down to <code>v1.0.0</code>)</strong></summary>
+<summary><strong>📂 Expand 7 Earlier Previous Versions (<code>v1.1.5</code> down to <code>v1.0.0</code>)</strong></summary>
 
 <br />
 
-| Version | Release Date | Size | APK File | Notes | Direct Download |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| 📦 **`v1.1.6`** | `2026-11-23` | `205.1 MB` | `VideoDownloader.v1.1.6.apk` | Last full universal bundle before 55 MB optimization | [⬇ Download `v1.1.6`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.6.apk) |
-| 📦 **`v1.1.5`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.5.apk` | Stability & download queue improvements | [⬇ Download `v1.1.5`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.5.apk) |
-| 📦 **`v1.1.4`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.4.apk` | Enhanced format extraction & UI polish | [⬇ Download `v1.1.4`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.4.apk) |
-| 📦 **`v1.1.3`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.3.apk` | In-app update installer & telemetry sync fixes | [⬇ Download `v1.1.3`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.3.apk) |
-| 📦 **`v1.1.2`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.2.apk` | Queue & playback reliability patches | [⬇ Download `v1.1.2`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.2.apk) |
-| 📦 **`v1.1.1`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.1.apk` | Early playlist & UI refinements | [⬇ Download `v1.1.1`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.1.apk) |
-| 📦 **`v1.1.0`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.0.apk` | 4K playlist streaming, draggable scrollbar & OTA updates | [⬇ Download `v1.1.0`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.0.apk) |
-| 🗄️ **`v1.0.0`** | `2026-11-19` | `202.4 MB` | `app-release.apk` | Initial stable release (`yt-dlp` + `FFmpeg` merging) | [⬇ Download `v1.0.0`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/app-release.apk) |
+| Version | Release Date | Size | APK File | Direct Download |
+| :--- | :--- | :--- | :--- | :--- |
+| 📦 **`v1.1.5`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.5.apk` | [⬇ Download `v1.1.5`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.5.apk) |
+| 📦 **`v1.1.4`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.4.apk` | [⬇ Download `v1.1.4`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.4.apk) |
+| 📦 **`v1.1.3`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.3.apk` | [⬇ Download `v1.1.3`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.3.apk) |
+| 📦 **`v1.1.2`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.2.apk` | [⬇ Download `v1.1.2`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.2.apk) |
+| 📦 **`v1.1.1`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.1.apk` | [⬇ Download `v1.1.1`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.1.apk) |
+| 📦 **`v1.1.0`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.0.apk` | [⬇ Download `v1.1.0`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.0.apk) |
+| 🗄️ **`v1.0.0`** *(Initial)* | `2026-11-19` | `202.4 MB` | `app-release.apk` | [⬇ Download `v1.0.0`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/app-release.apk) |
 
-> **⚠️ Downgrading to a Previous Version:** Android does not allow installing an older APK version directly over a newer version. To install a previous build, uninstall the current app first (your downloaded files inside `Download/VideoDownloader` remain untouched), then install the older APK.
+> **⚠️ Downgrading to a Previous Version:** Android does not allow installing an older APK version directly over a newer version. Uninstall the current app first (your downloaded files inside `Download/VideoDownloader` remain untouched), then install the older APK.
 
 </details>
+<!-- ALL_RELEASES:END -->
 
 <p align="right">
   <a href="https://github.com/arvindminz/video-downloader-releases/releases/tag/Downloader">🔗 Browse all assets on GitHub Releases →</a>
@@ -131,7 +137,7 @@ Every released APK from [`releases/tag/Downloader`](https://github.com/arvindmin
 
 ## 📲 Installation Guide
 
-1. **Download the APK**: Tap **[Download `v1.1.9` (Latest)](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.9.apk)** above, or select an earlier version from [Previous Versions](#-previous-versions--all-apk-releases).
+1. **Download the APK**: Tap <!-- INSTALL_LATEST_LINK:START -->**[Download `v1.1.9` (Latest)](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.9.apk)**<!-- INSTALL_LATEST_LINK:END --> above, or select an earlier version from [Previous Versions](#-previous-versions--all-apk-releases).
 2. **Allow Unknown Apps**: When prompted by Android, tap **Settings** → enable **Allow from this source** for your browser or file manager.
 3. **Install & Launch**: Tap **Install** and open **Video Downloader**.
 4. **Grant Recommended Permissions**: Allow **Notifications** (to view background download progress and media player controls) and **Media Access** (to sync your saved videos and audio in `My Files`).
@@ -304,7 +310,7 @@ Open any video in the built-in player and tap **Audio mode (`🎧`)**. You can t
 ## 🤝 Contributing & Legal Disclaimer
 
 - **Feedback & Bug Reports**: Open an issue on [GitHub Issues](https://github.com/arvindminz/video-downloader-releases/issues) or submit feedback directly inside the app via **Me → Send Feedback** to receive developer replies right in the app.
-- **Disclaimer**: This application is intended for personal, non-commercial use with media you own or have permission to download. Users are responsible for complying with platform Terms of Service and local copyright laws.
+- **Disclaimer**: This application is intended strictly for personal, non-commercial use with media you own or have permission to download. Users are solely responsible for complying with platform Terms of Service and local copyright laws.
 
 ## 📜 License & Acknowledgments
 
