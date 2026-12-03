@@ -5,7 +5,7 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/arvindminz/video-downloader-releases/releases/latest)
 <!-- LATEST_BADGE:START -->
-[![Latest Version](https://img.shields.io/badge/Latest_Release-v1.2.1-10B981?style=for-the-badge&logo=github&logoColor=white)](https://github.com/arvindminz/video-downloader-releases/releases/download/v1.2.1/VideoDownloader.v1.2.1.apk)
+[![Latest Version](https://img.shields.io/badge/Latest_Release-v1.2.1_(55.9_MB)-10B981?style=for-the-badge&logo=github&logoColor=white)](https://github.com/arvindminz/video-downloader-releases/releases/download/v1.2.1/VideoDownloader.v1.2.1.apk)
 <!-- LATEST_BADGE:END -->
 [![Kotlin](https://img.shields.io/badge/Kotlin-100%25-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20M3-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
@@ -41,11 +41,11 @@
 | :--- | :--- |
 | **Version** | **`v1.2.1`** *(Latest Stable)* |
 | **APK Filename** | `VideoDownloader.v1.2.1.apk` |
-| **File Size** | **55.5 MB** |
+| **File Size** | **55.9 MB** |
 | **Release Date** | `2026-12-03` |
 | **Minimum Android** | Android 8.0 (Oreo / API 26) or higher |
 | **Direct Download** | [![Download v1.2.1 APK](https://img.shields.io/badge/Download_APK-v1.2.1_(Latest)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/arvindminz/video-downloader-releases/releases/download/v1.2.1/VideoDownloader.v1.2.1.apk) |
-| **GitHub Release Page** | [View `v1.2.1` Release Page](https://github.com/arvindminz/video-downloader-releases/releases/tag/v1.2.1) \| [Latest Release](https://github.com/arvindminz/video-downloader-releases/releases/latest) |
+| **GitHub Release Page** | [View `v1.2.1` Release Tag (All 14 APKs)](https://github.com/arvindminz/video-downloader-releases/releases/tag/v1.2.1) |
 <!-- LATEST_RELEASE:END -->
 
 #### ✨ Highlights in the Latest Release
@@ -67,20 +67,21 @@ Every released APK from [GitHub Releases](https://github.com/arvindminz/video-do
 
 | Version | Status | Release Date | Size | APK File | Direct Download |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 🚀 **`v1.2.1`** | **Latest** | `2026-12-03` | `55.5 MB` | `VideoDownloader.v1.2.1.apk` | [⬇ Download `v1.2.1`](https://github.com/arvindminz/video-downloader-releases/releases/download/v1.2.1/VideoDownloader.v1.2.1.apk) |
-| 📦 **`v1.2.0`** | Previous | `2026-12-03` | `55.5 MB` | `VideoDownloader.v1.2.0.apk` | [⬇ Download `v1.2.0`](https://github.com/arvindminz/video-downloader-releases/releases/download/v1.2.0/VideoDownloader.v1.2.0.apk) |
-| 📦 **`v1.1.9`** | Previous | `2026-11-27` | `55.5 MB` | `VideoDownloader.v1.1.9.apk` | [⬇ Download `v1.1.9`](https://github.com/arvindminz/video-downloader-releases/releases/download/v1.1.9/VideoDownloader.v1.1.9.apk) |
-| 📦 **`v1.1.8`** | Previous | `2026-11-26` | `55.5 MB` | `VideoDownloader.v1.1.8.apk` | [⬇ Download `v1.1.8`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.8.apk) |
+| 🚀 **`v1.2.1`** | **Latest** | `2026-12-03` | `55.9 MB` | `VideoDownloader.v1.2.1.apk` | [⬇ Download `v1.2.1`](https://github.com/arvindminz/video-downloader-releases/releases/download/v1.2.1/VideoDownloader.v1.2.1.apk) |
+| 📦 **`v1.2.0`** | Previous | `2026-12-03` | `55.9 MB` | `VideoDownloader.v1.2.0.apk` | [⬇ Download `v1.2.0`](https://github.com/arvindminz/video-downloader-releases/releases/download/v1.2.0/VideoDownloader.v1.2.0.apk) |
+| 📦 **`v1.2.0`** | Previous | `2026-12-02` | `55.9 MB` | `VideoDownloader.v1.2.0.apk` | [⬇ Download `v1.2.0`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.2.0.apk) |
+| 📦 **`v1.1.9`** | Previous | `2026-11-27` | `55.5 MB` | `VideoDownloader.v1.1.9.apk` | [⬇ Download `v1.1.9`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.9.apk) |
 
-### 🗄️ Earlier Previous Versions (`v1.1.7` – `v1.0.0`)
+### 🗄️ Earlier Previous Versions (`v1.1.8` – `v1.0.0`)
 
 <details>
-<summary><strong>📂 Expand 8 Earlier Previous Versions (<code>v1.1.7</code> down to <code>v1.0.0</code>)</strong></summary>
+<summary><strong>📂 Expand 10 Earlier Previous Versions (<code>v1.1.8</code> down to <code>v1.0.0</code>)</strong></summary>
 
 <br />
 
 | Version | Release Date | Size | APK File | Direct Download |
 | :--- | :--- | :--- | :--- | :--- |
+| 📦 **`v1.1.8`** | `2026-11-26` | `55.5 MB` | `VideoDownloader.v1.1.8.apk` | [⬇ Download `v1.1.8`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.8.apk) |
 | 📦 **`v1.1.7`** | `2026-11-26` | `55.5 MB` | `VideoDownloader.v1.1.7.apk` | [⬇ Download `v1.1.7`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.7.apk) |
 | 📦 **`v1.1.6`** | `2026-11-23` | `205.1 MB` | `VideoDownloader.v1.1.6.apk` | [⬇ Download `v1.1.6`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.6.apk) |
 | 📦 **`v1.1.5`** | `2026-11-19` | `205.0 MB` | `VideoDownloader.v1.1.5.apk` | [⬇ Download `v1.1.5`](https://github.com/arvindminz/video-downloader-releases/releases/download/Downloader/VideoDownloader.v1.1.5.apk) |
