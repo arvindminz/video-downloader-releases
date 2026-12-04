@@ -2,7 +2,7 @@ name: Auto-Update README Releases
 
 on:
   release:
-    types: [published, edited, released, created]
+    types: [published, edited, released, created, deleted]
   workflow_dispatch:
   schedule:
     # Safety net: GitHub sometimes skips release events when only an asset file is uploaded
@@ -22,7 +22,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Fetch release APKs and update README.md
         env:
@@ -225,7 +227,10 @@ jobs:
           EOF
 
       - name: Commit updated README.md if changed
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
+          BRANCH="${DEFAULT_BRANCH:-$(git symbolic-ref --short HEAD 2>/dev/null || echo main)}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git diff --quiet README.md; then
@@ -233,5 +238,6 @@ jobs:
           else
             git add README.md
             git commit -m "docs: auto-sync README.md with latest APK releases [skip ci]"
-            git push
+            git pull --rebase origin "${BRANCH}"
+            git push origin "HEAD:${BRANCH}"
           fi
