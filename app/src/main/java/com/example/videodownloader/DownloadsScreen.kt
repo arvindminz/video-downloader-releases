@@ -7,21 +7,33 @@ import android.os.Environment
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -34,16 +46,22 @@ fun DownloadsScreen(
     onPlayLocalVideo: (DownloadItem) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val palette = rememberAppAccentPalette()
     val context = LocalContext.current
     val downloadItems by DownloadRepository.downloadItems.collectAsState()
 
-    // ── Completed Downloaded items + Active Music Conversions & APK updates listed at top ──
+    // Auto-sync storage folder off the main thread to verify existing files and purge deleted ones
+    LaunchedEffect(Unit) {
+        DownloadRepository.syncWithStorageFolderAsync(context, force = false)
+    }
+
+    // Completed Downloaded items + Active Music Conversions & APK updates listed at top
     val downloadedItems = remember(downloadItems) {
         downloadItems
             .filter { item ->
                 item.status == DownloadStatus.COMPLETED ||
-                ((item.isAudioOnly || item.extension.equals("mp3", ignoreCase = true) || item.extension.equals("apk", ignoreCase = true)) &&
-                 (item.status == DownloadStatus.DOWNLOADING || item.status == DownloadStatus.MERGING || item.status == DownloadStatus.PROCESSING || item.status == DownloadStatus.PENDING))
+                        ((item.isAudioOnly || item.extension.equals("mp3", ignoreCase = true) || item.extension.equals("apk", ignoreCase = true)) &&
+                                (item.status == DownloadStatus.DOWNLOADING || item.status == DownloadStatus.MERGING || item.status == DownloadStatus.PROCESSING || item.status == DownloadStatus.PENDING))
             }
             .sortedWith(
                 compareBy<DownloadItem> { item ->
@@ -63,7 +81,6 @@ fun DownloadsScreen(
     val allSelected = downloadedItems.isNotEmpty() && selectedIds.size == downloadedItems.size
     val isAnySelected = selectedIds.isNotEmpty()
 
-    // Automatically exit selection mode if no items are selected
     LaunchedEffect(selectedIds) {
         if (selectedIds.isEmpty()) {
             isSelectionMode = false
@@ -73,7 +90,8 @@ fun DownloadsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .background(palette.canvas)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
         // ── Top Header Bar ───────────────────────────────────────────
         Row(
@@ -83,154 +101,262 @@ fun DownloadsScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isSelectionMode) "Select Files" else "Downloaded Files",
-                    style = MaterialTheme.typography.titleLarge,
+                    text = if (isSelectionMode) "${selectedIds.size} Selected" else "Downloaded Files",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    fontSize = 19.sp,
+                    color = palette.textPrimary
                 )
                 Text(
-                    text = if (downloadedItems.isNotEmpty()) "${downloadedItems.size} items in Downloads/VideoDownloader folder" else "No completed downloads",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = if (downloadedItems.isNotEmpty()) "${downloadedItems.size} items in Downloads/VideoDownloader" else "No completed downloads",
+                    fontSize = 12.sp,
+                    color = palette.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             if (downloadedItems.isNotEmpty() && !isSelectionMode) {
-                TextButton(
-                    onClick = {
-                        selectedIds = emptySet()
-                        DownloadRepository.clearCompleted(context)
-                    }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.surface,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            selectedIds = emptySet()
+                            DownloadRepository.clearCompleted(context)
+                        }
                 ) {
-                    Text("Clear List", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Clear List",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textSecondary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // ── Selection Action Bar (Shown when Selection Mode is active) ───────
+        // ── Selection Action Bar ───────
         if (downloadedItems.isNotEmpty() && isSelectionMode) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = palette.accentContainer,
+                border = BorderStroke(1.dp, palette.accentBorder),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable {
-                        if (allSelected) {
-                            selectedIds = emptySet()
-                            isSelectionMode = false
-                        } else {
-                            selectedIds = downloadedItems.map { it.id }.toSet()
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                if (allSelected) {
+                                    selectedIds = emptySet()
+                                    isSelectionMode = false
+                                } else {
+                                    selectedIds = downloadedItems.map { it.id }.toSet()
+                                }
+                            }
+                            .padding(end = 6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    selectedIds = emptySet()
+                                    isSelectionMode = false
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            DownloadsCloseGlyph(color = palette.onAccentContainer)
                         }
-                    }
-                ) {
-                    IconButton(
-                        onClick = {
-                            selectedIds = emptySet()
-                            isSelectionMode = false
-                        },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Text("✕", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Checkbox(
-                        checked = allSelected,
-                        onCheckedChange = { checked ->
-                            if (checked) {
-                                selectedIds = downloadedItems.map { it.id }.toSet()
-                            } else {
-                                selectedIds = emptySet()
-                                isSelectionMode = false
-                            }
-                        },
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (allSelected) "Deselect All" else "Select All",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "${selectedIds.size} selected",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 11.sp
-                    )
-
-                    Button(
-                        onClick = {
-                            val selectedItems = downloadedItems.filter { selectedIds.contains(it.id) }
-                            shareMultipleDownloadedFiles(context, selectedItems)
-                        },
-                        enabled = isAnySelected,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(28.dp)
-                    ) {
-                        Text("Share", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            selectedIds.forEach { id ->
-                                DownloadRepository.removeItem(context, id)
-                            }
-                            selectedIds = emptySet()
-                            isSelectionMode = false
-                        },
-                        enabled = isAnySelected,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(28.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
+                        Checkbox(
+                            checked = allSelected,
+                            onCheckedChange = { checked ->
+                                if (checked) {
+                                    selectedIds = downloadedItems.map { it.id }.toSet()
+                                } else {
+                                    selectedIds = emptySet()
+                                    isSelectionMode = false
+                                }
+                            },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = palette.accent,
+                                checkmarkColor = palette.onAccent
+                            ),
+                            modifier = Modifier.size(30.dp)
                         )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (allSelected) "Deselect" else "Select All",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            color = palette.onAccentContainer
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("🗑️ Remove", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        var showBulkMenu by remember { mutableStateOf(false) }
+                        val selectedItemsList = remember(downloadedItems, selectedIds) {
+                            downloadedItems.filter { selectedIds.contains(it.id) }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = palette.dangerContainer,
+                            border = BorderStroke(1.dp, palette.dangerBorder),
+                            modifier = Modifier
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .clickable(enabled = isAnySelected) {
+                                    selectedIds.forEach { id ->
+                                        DownloadRepository.removeItem(context, id)
+                                    }
+                                    selectedIds = emptySet()
+                                    isSelectionMode = false
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                                Text(
+                                    text = "Delete",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.danger
+                                )
+                            }
+                        }
+
+                        Box {
+                            Surface(
+                                shape = RoundedCornerShape(9.dp),
+                                color = palette.surface,
+                                border = BorderStroke(1.dp, palette.accentBorder),
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable(enabled = isAnySelected) { showBulkMenu = true }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    DownloadsMoreGlyph(color = palette.onAccentContainer)
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = showBulkMenu,
+                                onDismissRequest = { showBulkMenu = false },
+                                modifier = Modifier.background(palette.surface)
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Share selected (${selectedItemsList.size})", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
+                                    onClick = {
+                                        showBulkMenu = false
+                                        shareMultipleDownloadedFiles(context, selectedItemsList)
+                                    }
+                                )
+                                val convertibleVideos = selectedItemsList.filter {
+                                    !it.isAudioOnly &&
+                                            !it.extension.equals("apk", ignoreCase = true) &&
+                                            !it.extension.equals("mp3", ignoreCase = true)
+                                }
+                                if (convertibleVideos.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text("Convert to MP3 (${convertibleVideos.size})", color = palette.accentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
+                                        onClick = {
+                                            showBulkMenu = false
+                                            convertibleVideos.forEach { item ->
+                                                DownloadRepository.convertToMusic(context, item)
+                                            }
+                                            Toast.makeText(context, "Converting ${convertibleVideos.size} file(s) to MP3...", Toast.LENGTH_SHORT).show()
+                                            selectedIds = emptySet()
+                                            isSelectionMode = false
+                                        }
+                                    )
+                                }
+                                HorizontalDivider(thickness = 1.dp, color = palette.divider)
+                                DropdownMenuItem(
+                                    text = { Text("Delete permanently", color = palette.danger, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
+                                    onClick = {
+                                        showBulkMenu = false
+                                        selectedItemsList.forEach { item ->
+                                            DownloadRepository.deletePermanently(context, item.id)
+                                        }
+                                        Toast.makeText(context, "Permanently deleted ${selectedItemsList.size} file(s)", Toast.LENGTH_SHORT).show()
+                                        selectedIds = emptySet()
+                                        isSelectionMode = false
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(10.dp))
         }
 
         // ── Download List Page Content ───────────────────────────────
         if (downloadedItems.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "No downloaded files yet",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Completed downloads will appear here.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = palette.surface,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 32.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(palette.accentContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            DownloadsFolderGlyph(color = palette.accent)
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = "No downloaded files yet",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Completed videos, audio tracks, and updates saved to Downloads/VideoDownloader will appear here.",
+                            fontSize = 13.sp,
+                            color = palette.textMuted,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 19.sp
+                        )
+                    }
                 }
             }
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 16.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(downloadedItems, key = { it.id }) { item ->
@@ -273,6 +399,7 @@ fun DownloadedItemCard(
     onRemove: () -> Unit,
     onOpenUrlAndFetchFormats: (String) -> Unit = {}
 ) {
+    val palette = rememberAppAccentPalette()
     val context = LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -281,13 +408,21 @@ fun DownloadedItemCard(
     if (showRenameDialog) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("Rename File", fontWeight = FontWeight.Bold) },
+            containerColor = palette.surface,
+            title = {
+                Text(
+                    text = "Rename File",
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+            },
             text = {
                 OutlinedTextField(
                     value = newTitleText,
                     onValueChange = { newTitleText = it },
                     label = { Text("Title") },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -298,9 +433,13 @@ fun DownloadedItemCard(
                             DownloadRepository.renameItem(context, item.id, newTitleText.trim())
                             showRenameDialog = false
                         }
-                    }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.accent,
+                        contentColor = palette.onAccent
+                    )
                 ) {
-                    Text("Save")
+                    Text("Save", fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -311,9 +450,10 @@ fun DownloadedItemCard(
         )
     }
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(15.dp))
             .combinedClickable(
                 onClick = {
                     if (isSelectionMode) {
@@ -324,13 +464,14 @@ fun DownloadedItemCard(
                 },
                 onLongClick = onLongClickSelect
             ),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = RoundedCornerShape(15.dp),
+        color = if (isSelected) palette.accentContainer else palette.surface,
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) palette.accent else palette.border
+        )
     ) {
-        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -339,180 +480,218 @@ fun DownloadedItemCard(
                     Checkbox(
                         checked = isSelected,
                         onCheckedChange = { onToggleSelect() },
-                        modifier = Modifier.size(28.dp)
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = palette.accent,
+                            checkmarkColor = palette.onAccent
+                        ),
+                        modifier = Modifier.size(30.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                 }
 
-                // Left: Thumbnail Container (100.dp x 60.dp)
                 ItemThumbnailPreview(item = item)
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-                // Right: Metadata (Title, Size | EXT | Date / Progress)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.title,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp,
+                        color = palette.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
 
-                    // Details Line: ▶/📦  121 MB  |  APK/MP3  |  2026-11-18 / Converting (45%)
+                    val sizeText = if (item.fileSizeBytes > 0) formatFileSize(item.fileSizeBytes) else "0 MB"
+                    val kindTag = when {
+                        item.extension.equals("apk", ignoreCase = true) -> "APK"
+                        item.isAudioOnly -> "AUDIO"
+                        else -> item.extension.uppercase()
+                    }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = when {
-                                item.extension.equals("apk", ignoreCase = true) -> "📦"
-                                item.isAudioOnly -> "🎵"
-                                else -> "▶"
-                            },
-                            fontSize = 10.sp,
-                            color = androidx.compose.ui.graphics.Color.Gray
-                        )
-
-                        val sizeText = if (item.fileSizeBytes > 0) formatFileSize(item.fileSizeBytes) else "0 MB"
-                        Text(sizeText, fontSize = 10.sp, color = androidx.compose.ui.graphics.Color.Gray)
-
-                        Text("|", fontSize = 10.sp, color = androidx.compose.ui.graphics.Color.LightGray)
-
-                        Text(item.extension.uppercase(), fontSize = 10.sp, color = androidx.compose.ui.graphics.Color.Gray, fontWeight = FontWeight.Bold)
-
-                        Text("|", fontSize = 10.sp, color = androidx.compose.ui.graphics.Color.LightGray)
+                        Surface(
+                            shape = RoundedCornerShape(5.dp),
+                            color = palette.surfaceSubtle
+                        ) {
+                            Text(
+                                text = kindTag,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.accentText,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                            )
+                        }
 
                         if (item.status != DownloadStatus.COMPLETED) {
                             Text(
-                                text = "Converting (${item.progress}%)",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
+                                text = "Converting ${item.progress}%",
+                                fontSize = 11.sp,
+                                color = palette.accentText,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         } else {
-                            Text(formatItemDate(item.timestamp), fontSize = 10.sp, color = androidx.compose.ui.graphics.Color.Gray, maxLines = 1)
+                            Text(
+                                text = "$sizeText · ${formatItemDate(item.timestamp)}",
+                                fontSize = 11.sp,
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.width(4.dp))
 
-                // 3-dots Menu Button
+                // Overflow Menu Button
                 Box {
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(28.dp)) {
-                        Text("⋮", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.Gray)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .clickable { showMenu = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        DownloadsMoreGlyph(color = palette.textMuted)
                     }
+
                     DropdownMenu(
                         expanded = showMenu,
-                        onDismissRequest = { showMenu = false }
+                        onDismissRequest = { showMenu = false },
+                        modifier = Modifier.background(palette.surface)
                     ) {
                         DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("↗", fontSize = 14.sp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Share")
-                                }
-                            },
+                            text = { Text("Share file", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
                             onClick = { showMenu = false; onShare() }
                         )
                         DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("🙈", fontSize = 14.sp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Hide")
-                                }
-                            },
-                            onClick = { showMenu = false; onRemove() }
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("🗑️", fontSize = 14.sp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Delete")
-                                }
-                            },
-                            onClick = { showMenu = false; onRemove() }
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("⇋", fontSize = 14.sp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Convert to music")
-                                }
-                            },
-                            onClick = {
-                                showMenu = false
-                                DownloadRepository.convertToMusic(context, item)
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("✏️", fontSize = 14.sp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Rename")
-                                }
-                            },
+                            text = { Text("Rename", color = palette.textPrimary, fontSize = 13.sp) },
                             onClick = { showMenu = false; showRenameDialog = true }
                         )
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("📺", fontSize = 14.sp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Other resolutions")
+                        if (!item.isAudioOnly && !item.extension.equals("apk", ignoreCase = true)) {
+                            DropdownMenuItem(
+                                text = { Text("Convert to MP3 audio", color = palette.accentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
+                                onClick = {
+                                    showMenu = false
+                                    DownloadRepository.convertToMusic(context, item)
                                 }
-                            },
+                            )
+                        }
+                        if (item.url.isNotBlank() && !item.url.startsWith("file://")) {
+                            DropdownMenuItem(
+                                text = { Text("Other resolutions", color = palette.textPrimary, fontSize = 13.sp) },
+                                onClick = {
+                                    showMenu = false
+                                    onOpenUrlAndFetchFormats(item.url)
+                                }
+                            )
+                        }
+                        HorizontalDivider(thickness = 1.dp, color = palette.divider)
+                        DropdownMenuItem(
+                            text = { Text("Remove from list", color = palette.textSecondary, fontSize = 13.sp) },
+                            onClick = { showMenu = false; onRemove() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete permanently", color = palette.danger, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
                             onClick = {
                                 showMenu = false
-                                onOpenUrlAndFetchFormats(item.url)
+                                deletePermanently(context, item)
+                                onRemove()
                             }
                         )
                     }
                 }
             }
 
-            // Progress bar indicator for active music conversion items
+            // Active Conversion / Download Progress Bar
             if (item.status != DownloadStatus.COMPLETED) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 LinearProgressIndicator(
                     progress = { (item.progress / 100f).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(2.5.dp).clip(RoundedCornerShape(1.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                    color = palette.accent,
+                    trackColor = palette.surfaceSubtle
                 )
             }
         }
     }
 }
 
-private fun openDownloadedFile(
+@Composable
+private fun DownloadsMoreGlyph(color: Color) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val cx = size.width / 2f
+        val r = 1.6.dp.toPx()
+        drawCircle(color, r, Offset(cx, size.height * 0.24f))
+        drawCircle(color, r, Offset(cx, size.height * 0.50f))
+        drawCircle(color, r, Offset(cx, size.height * 0.76f))
+    }
+}
+
+@Composable
+private fun DownloadsCloseGlyph(color: Color) {
+    Canvas(modifier = Modifier.size(14.dp)) {
+        val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+        val pad = size.width * 0.20f
+        drawLine(color, Offset(pad, pad), Offset(size.width - pad, size.height - pad), strokeWidth = stroke.width, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width - pad, pad), Offset(pad, size.height - pad), strokeWidth = stroke.width, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun DownloadsFolderGlyph(color: Color) {
+    Canvas(modifier = Modifier.size(26.dp)) {
+        val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.14f, h * 0.28f)
+            lineTo(w * 0.42f, h * 0.28f)
+            lineTo(w * 0.52f, h * 0.38f)
+            lineTo(w * 0.86f, h * 0.38f)
+            lineTo(w * 0.86f, h * 0.78f)
+            lineTo(w * 0.14f, h * 0.78f)
+            close()
+        }
+        drawPath(path, color = color, style = stroke)
+    }
+}
+
+fun openDownloadedFile(
     context: Context,
     item: DownloadItem,
     onPlayLocalVideo: (DownloadItem) -> Unit = {}
 ) {
-    val isVideo = !item.isAudioOnly && (item.extension.equals("mp4", ignoreCase = true) || item.extension.equals("mkv", ignoreCase = true) || item.extension.equals("webm", ignoreCase = true) || item.extension.equals("3gp", ignoreCase = true))
+    val extLower = item.extension.lowercase()
+    val isPlayableMedia = !extLower.equals("apk", ignoreCase = true) && (
+            extLower in setOf("mp4", "mkv", "webm", "3gp", "mov", "mp3", "m4a", "opus", "aac", "wav", "ogg") ||
+                    item.isAudioOnly
+            )
     val useInbuilt = SettingsRepository.getUseInbuiltPlayer(context)
 
-    if (useInbuilt && isVideo && item.status == DownloadStatus.COMPLETED) {
+    if (useInbuilt && isPlayableMedia && item.status == DownloadStatus.COMPLETED) {
         onPlayLocalVideo(item)
         return
     }
 
     try {
         val mimeType = when (item.extension.lowercase()) {
-            "mp4", "webm", "mkv" -> "video/*"
-            "mp3", "m4a", "opus" -> "audio/*"
+            "mp4", "webm", "mkv", "3gp", "mov" -> "video/*"
+            "mp3", "m4a", "opus", "aac", "wav", "flac" -> "audio/*"
+            "jpg", "jpeg", "png", "webp", "gif", "bmp" -> "image/*"
             "apk" -> "application/vnd.android.package-archive"
             else -> "*/*"
         }
@@ -646,7 +825,7 @@ private fun getShareUriForItem(context: Context, item: DownloadItem): Uri? {
     return shareUri
 }
 
-private fun shareDownloadedFile(context: Context, item: DownloadItem) {
+fun shareDownloadedFile(context: Context, item: DownloadItem) {
     try {
         val mimeType = when (item.extension.lowercase()) {
             "mp4", "webm", "mkv" -> "video/*"
@@ -673,7 +852,27 @@ private fun shareDownloadedFile(context: Context, item: DownloadItem) {
     }
 }
 
-private fun shareMultipleDownloadedFiles(context: Context, items: List<DownloadItem>) {
+private fun deletePermanently(context: Context, item: DownloadItem) {
+    try {
+        if (!item.savedPath.isNullOrBlank()) {
+            val file = File(item.savedPath)
+            if (file.exists()) {
+                file.delete()
+            }
+        }
+        if (!item.savedUri.isNullOrBlank()) {
+            try {
+                val uri = Uri.parse(item.savedUri)
+                context.contentResolver.delete(uri, null, null)
+            } catch (_: Exception) {}
+        }
+        Toast.makeText(context, "File permanently deleted from disk", Toast.LENGTH_SHORT).show()
+    } catch (e: Exception) {
+        Log.e("DownloadsScreen", "Failed to delete file permanently", e)
+    }
+}
+
+fun shareMultipleDownloadedFiles(context: Context, items: List<DownloadItem>) {
     try {
         val uris = ArrayList<Uri>()
         items.forEach { item ->
@@ -700,6 +899,13 @@ private fun shareMultipleDownloadedFiles(context: Context, items: List<DownloadI
     }
 }
 
-private fun sanitizeFileName(name: String): String {
-    return name.replace(Regex("""[\\/:*?"<>|]"""), "_").trim()
+@Preview(showBackground = true)
+@Composable
+fun DownloadsScreenPreview() {
+    com.example.videodownloader.ui.theme.VideoDownloaderTheme {
+        DownloadsScreen(
+            onOpenUrlAndFetchFormats = {},
+            onPlayLocalVideo = {}
+        )
+    }
 }

@@ -4,6 +4,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.StatFs
 import android.provider.MediaStore
@@ -44,6 +46,19 @@ class DownloadWorker(
         const val KEY_IS_COMBINED = "is_combined"
         const val KEY_FILE_SIZE = "file_size"
         const val KEY_DURATION = "duration"
+
+        fun isGenericTitle(t: String?): Boolean {
+            if (t.isNullOrBlank()) return true
+            val clean = t.trim().lowercase()
+            val genericKeywords = setOf(
+                "facebook video", "youtube video", "instagram video", "tiktok video",
+                "twitter video", "reddit video", "pinterest video", "vimeo video",
+                "shared video", "video", "media", "unknown title", "unknown"
+            )
+            if (clean in genericKeywords) return true
+            if (clean.contains("video #") || clean.contains("video by #") || clean.contains("youtube video #") || clean.contains("instagram video #")) return true
+            return false
+        }
 
         private val SPEED_REGEX = Regex("""at\s+([\d.]+\s*[KMGT]?i?B/s)""", RegexOption.IGNORE_CASE)
         private val SIZE_REGEX_1 = Regex("""[\[\s]download[\]\s]+\s*([\d.]+)%\s+of\s+~?\s*([\d.]+)\s*([KMGTP]i?B)""", RegexOption.IGNORE_CASE)
@@ -117,7 +132,7 @@ class DownloadWorker(
 
                 // Dedicated output folder per download ID (preserves .part files for pause/resume)
                 val outputDir = File(applicationContext.cacheDir, "downloads/$downloadId").apply { mkdirs() }
-                val outputTemplate = File(outputDir, "%(title)s.%(ext)s").absolutePath
+                val outputTemplate = File(outputDir, "media.%(ext)s").absolutePath
 
                 val isYouTube = url.contains("youtube.com", ignoreCase = true) || url.contains("youtu.be", ignoreCase = true)
                 val isDirectFile = extension.equals("apk", ignoreCase = true) ||
@@ -129,6 +144,35 @@ class DownloadWorker(
                 var lastStatus = DownloadStatus.DOWNLOADING
                 var lastUpdateTime = 0L
 
+                // If initial title is generic, fetch proper video title in background
+                if (isGenericTitle(title)) {
+                    try {
+                        val fetchedInfo = YoutubeDLUtils.fetchVideoOrPlaylistInfo(applicationContext, url)
+                        val fetchedTitle = fetchedInfo.title.trim()
+                        if (fetchedTitle.isNotBlank() && !isGenericTitle(fetchedTitle)) {
+                            extractedTitle = fetchedTitle
+                            val resLabel = if (extension.isNotBlank() && !extension.equals("mp4", ignoreCase = true)) extension.uppercase() else null
+                            val updatedTitle = ensureUniqueTitle(
+                                baseTitle = fetchedTitle,
+                                resolutionOrFormat = resLabel,
+                                existingItems = DownloadRepository.downloadItems.value,
+                                currentItemId = downloadId
+                            )
+                            DownloadRepository.updateProgress(
+                                applicationContext,
+                                downloadId,
+                                0,
+                                "Downloading",
+                                DownloadStatus.DOWNLOADING,
+                                title = updatedTitle
+                            )
+                            TelemetryHelper.logSearchQuery(applicationContext, url, updatedTitle)
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Background title fetch fallback skipped", e)
+                    }
+                }
+
                 if (isDirectFile) {
                     val targetApkFile = File(outputDir, "${sanitizeFileName(title)}.apk")
                     val success = downloadDirectHttpFile(downloadId, url, targetApkFile, fileSizeBytes, title)
@@ -139,62 +183,99 @@ class DownloadWorker(
                     }
                     extractedTitle = title
                 } else {
-                    val request = YoutubeDLRequest(url).apply {
-                        addOption("--format", formatSelector)
-                        addOption("--continue")
-                        addOption("--no-playlist")
-                        addOption("--no-warnings")
-                        addOption("--no-check-certificates")
-                        addOption("--no-write-comments")
-                        addOption("--socket-timeout", "5")
-                        addOption("--geo-bypass")
-                        addOption("--merge-output-format", "mp4")
+                    fun createYoutubeDLRequest(
+                        fmtSelector: String,
+                        playerClient: String = "ios,mweb,web"
+                    ): YoutubeDLRequest {
+                        return YoutubeDLRequest(url).apply {
+                            addOption("--format", fmtSelector)
+                            addOption("--continue")
+                            addOption("--no-playlist")
+                            addOption("--no-warnings")
+                            addOption("--no-check-certificates")
+                            addOption("--no-write-comments")
+                            addOption("--socket-timeout", "30")
+                            addOption("--retries", "10")
+                            addOption("--fragment-retries", "10")
+                            addOption("--file-access-retries", "5")
+                            addOption("--retry-sleep", "linear=1:5:2")
+                            addOption("--geo-bypass")
+                            addOption("--merge-output-format", "mp4")
 
-                        val currentItem = DownloadRepository.downloadItems.value.find { it.id == downloadId }
-                        if (currentItem?.downloadSubtitles == true) {
-                            addOption("--write-subs")
-                            addOption("--sub-langs", "en,hi,all")
-                        }
-
-                        if (isYouTube) {
-                            addOption("--extractor-args", "youtube:player_client=visionos,web")
-                        }
-
-                        // ── Chunking rule ──
-                        val tenMinutesSec = 600L
-                        val threeHundredMb = 300L * 1024L * 1024L
-
-                        val isLessThan10Min = durationSeconds in 1 until tenMinutesSec
-                        val isLargeMusic = isAudioOnly && fileSizeBytes > threeHundredMb
-
-                        val userChunks = SettingsRepository.getChunkCount(applicationContext)
-                        val useChunks = when {
-                            isAudioOnly -> isLargeMusic
-                            isLessThan10Min -> false
-                            else -> true
-                        }
-
-                        if (useChunks) {
-                            Log.d(TAG, "Enabling parallel fragment download ($userChunks concurrent streams)")
-                            addOption("-N", userChunks.toString()) // User's chunk setting (default 4)
-                        }
-
-                        if (isAudioOnly) {
-                            addOption("--extract-audio")
-                            val audioFmt = when (extension.lowercase()) {
-                                "m4a" -> "m4a"
-                                "mp3" -> "mp3"
-                                else  -> "best"
+                            val ffmpegFile = File(applicationContext.noBackupFilesDir, "youtubedl-android/ffmpeg")
+                            if (ffmpegFile.exists()) {
+                                addOption("--ffmpeg-location", ffmpegFile.absolutePath)
+                            } else {
+                                val altFfmpeg = File(applicationContext.filesDir, "youtubedl-android/ffmpeg")
+                                if (altFfmpeg.exists()) {
+                                    addOption("--ffmpeg-location", altFfmpeg.absolutePath)
+                                }
                             }
-                            addOption("--audio-format", audioFmt)
-                        }
 
-                        addOption("--output", outputTemplate)
+                            val isInstagram = url.contains("instagram.com", ignoreCase = true) || url.contains("instagr.am", ignoreCase = true)
+                            if (!isInstagram) {
+
+                                addOption("--user-agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+                            }
+
+                            val cookieFile = YoutubeDLUtils.createNetscapeCookieFile(applicationContext, url)
+                            if (cookieFile != null && cookieFile.exists()) {
+                                addOption("--cookies", cookieFile.absolutePath)
+                            }
+
+                            val currentItem = DownloadRepository.downloadItems.value.find { it.id == downloadId }
+                            if (currentItem?.downloadSubtitles == true) {
+                                addOption("--write-subs")
+                                addOption("--sub-langs", "en,hi,all")
+                            }
+
+                            // Do NOT override player_client on YouTube during download so yt-dlp uses the exact format ID mapping extracted during format discovery!
+
+                            // ── Chunking rule ──
+                            val tenMinutesSec = 600L
+                            val threeHundredMb = 300L * 1024L * 1024L
+
+                            val isLessThan10Min = durationSeconds in 1 until tenMinutesSec
+                            val isLargeMusic = isAudioOnly && fileSizeBytes > threeHundredMb
+
+                            val userChunks = SettingsRepository.getChunkCount(applicationContext)
+                            val useChunks = when {
+                                !isYouTube -> false // Non-YouTube CDNs (Facebook, Instagram, TikTok) reject multi-connection fragment (-N) requests!
+                                isAudioOnly -> isLargeMusic
+                                isLessThan10Min -> false
+                                else -> true
+                            }
+
+                            if (useChunks) {
+                                Log.d(TAG, "Enabling parallel fragment download ($userChunks concurrent streams)")
+                                addOption("-N", userChunks.toString()) // User's chunk setting (default 4)
+                            }
+
+                            if (isAudioOnly) {
+                                addOption("--extract-audio")
+                                val audioFmt = when (extension.lowercase()) {
+                                    "m4a" -> "m4a"
+                                    "mp3" -> "mp3"
+                                    else  -> "best"
+                                }
+                                addOption("--audio-format", audioFmt)
+                            }
+
+                            addOption("--output", outputTemplate)
+                        }
                     }
 
-                    YoutubeDLUtils.execute(applicationContext, request, processId = downloadId) { progress, _, line ->
+                    val onOutputProgress: (Float, Long, String) -> Unit = { progress, _, line ->
                         if (line.isNotBlank()) {
                             Log.d(TAG, "yt-dlp [$downloadId]: $line")
+                            if (line.contains("[download] Destination:", ignoreCase = true)) {
+                                val destPath = line.substringAfter("[download] Destination:").trim()
+                                val fileName = File(destPath).nameWithoutExtension
+                                val cleanName = fileName.substringBefore(".f").substringBefore(".part").trim()
+                                if (cleanName.isNotBlank() && !cleanName.equals("media", ignoreCase = true) && !cleanName.equals("video", ignoreCase = true)) {
+                                    extractedTitle = cleanName
+                                }
+                            }
                         }
                         if (extractedTitle == null) {
                             val partFile = outputDir.listFiles()?.firstOrNull { it.name.contains(".") }
@@ -206,7 +287,7 @@ class DownloadWorker(
                                     .substringBefore(".m4a")
                                     .substringBefore(".part")
                                     .trim()
-                                if (cleanName.isNotBlank() && cleanName != "media") {
+                                if (cleanName.isNotBlank() && !cleanName.equals("media", ignoreCase = true) && !cleanName.equals("video", ignoreCase = true)) {
                                     extractedTitle = cleanName
                                 }
                             }
@@ -249,10 +330,54 @@ class DownloadWorker(
                             NotificationHelper.updateNotification(applicationContext)
                         }
                     }
+
+                    try {
+                        YoutubeDLUtils.execute(
+                            applicationContext,
+                            createYoutubeDLRequest(formatSelector),
+                            processId = downloadId,
+                            callback = onOutputProgress
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Primary download request failed for $downloadId, attempting fallback retry", e)
+                        try {
+                            YoutubeDLUtils.updateYtDlp(applicationContext, force = true)
+                            val targetHeight = Regex("""height<=?(\d+)""").find(formatSelector)?.groupValues?.get(1) ?: "1080"
+                            val fallbackSelector = when {
+                                isAudioOnly -> "140/bestaudio[ext=m4a]/bestaudio"
+                                isYouTube -> "bestvideo[height<=$targetHeight]+bestaudio[ext=m4a]/bestvideo[height<=$targetHeight]+bestaudio/bestvideo+bestaudio"
+                                else -> "best/bestvideo+bestaudio"
+                            }
+                            YoutubeDLUtils.execute(
+                                applicationContext,
+                                createYoutubeDLRequest(fallbackSelector, playerClient = "ios,mweb,web"),
+                                processId = downloadId,
+                                callback = onOutputProgress
+                            )
+                        } catch (fallbackEx: Exception) {
+                            Log.e(TAG, "Fallback download retry also failed", fallbackEx)
+                            throw fallbackEx
+                        }
+                    }
                 }
 
-                val downloadedFile = outputDir.listFiles()
-                    ?.firstOrNull { it.isFile && !it.name.endsWith(".part") && it.length() > 0 }
+                val validMediaExtensions = setOf(
+                    "mp4", "webm", "mkv", "mp3", "m4a", "opus", "3gp",
+                    "avi", "mov", "flv", "apk", "ts", "m4v", "aac", "flac", "wav", "ogg"
+                )
+
+                var downloadedFile = outputDir.listFiles()
+                    ?.filter { it.isFile && it.extension.lowercase() in validMediaExtensions && it.length() > 0 }
+                    ?.maxByOrNull { it.length() }
+
+                if (downloadedFile == null) {
+                    val parentDir = outputDir.parentFile
+                    if (parentDir != null && parentDir.exists()) {
+                        downloadedFile = parentDir.listFiles()
+                            ?.filter { it.isFile && it.extension.lowercase() in validMediaExtensions && it.length() > 0 }
+                            ?.maxByOrNull { it.lastModified() }
+                    }
+                }
 
                 if (downloadedFile == null) {
                     Log.e(TAG, "No completed output file produced in ${outputDir.absolutePath}")
@@ -260,7 +385,33 @@ class DownloadWorker(
                     return@withContext Result.failure()
                 }
 
-                val finalTitle = downloadedFile.nameWithoutExtension.ifEmpty { extractedTitle ?: title }
+                val genericTitles = setOf(
+                    "facebook video", "youtube video", "instagram video", "tiktok video",
+                    "twitter video", "reddit video", "pinterest video", "vimeo video",
+                    "shared video", "video", "media", "unknown title", "unknown"
+                )
+
+                val candidateTitle = when {
+                    !extractedTitle.isNullOrBlank() && extractedTitle.trim().lowercase() !in genericTitles -> extractedTitle.trim()
+                    title.isNotBlank() && title.trim().lowercase() !in genericTitles && !title.startsWith("http", ignoreCase = true) -> title.trim()
+                    downloadedFile.nameWithoutExtension.isNotBlank() && downloadedFile.nameWithoutExtension.trim().lowercase() !in genericTitles -> downloadedFile.nameWithoutExtension.trim()
+                    else -> ""
+                }
+
+                val rawTitle = if (candidateTitle.isNotBlank()) {
+                    candidateTitle
+                } else {
+                    deriveUniqueTitle(url, title, downloadId)
+                }
+
+                val uniqueTitle = ensureUniqueTitle(
+                    baseTitle = rawTitle,
+                    resolutionOrFormat = null,
+                    existingItems = DownloadRepository.downloadItems.value,
+                    currentItemId = downloadId
+                )
+
+                val finalTitle = sanitizeFileName(uniqueTitle)
                 val actualExtension = downloadedFile.extension.ifEmpty { extension }
                 val actualSizeBytes = downloadedFile.length()
                 Log.d(TAG, "Downloaded: ${downloadedFile.name} ($actualSizeBytes bytes)")
@@ -288,6 +439,9 @@ class DownloadWorker(
                 downloadedFile.delete()
                 outputDir.deleteRecursively()
 
+                // Log final proper title to Telemetry for Admin Dashboard
+                TelemetryHelper.logSearchQuery(applicationContext, url, finalTitle)
+
                 DownloadRepository.markCompleted(
                     applicationContext,
                     downloadId,
@@ -298,6 +452,7 @@ class DownloadWorker(
                     actualDurationSeconds = actualDurationSec,
                     hasSubtitles = hasSubFile
                 )
+
                 Result.success()
             }
         } catch (e: Exception) {
@@ -318,6 +473,24 @@ class DownloadWorker(
                 )
             } else {
                 val rawMsg = e.message ?: ""
+                val filteredLines = rawMsg.lineSequence()
+                    .map { it.trim() }
+                    .filter { line ->
+                        line.isNotBlank() &&
+                                !line.contains("Deprecated Feature", ignoreCase = true) &&
+                                !line.contains("WARNING:", ignoreCase = true) &&
+                                !line.contains("potential security risk", ignoreCase = true)
+                    }
+                    .toList()
+
+                val cleanMsg = if (filteredLines.isNotEmpty()) {
+                    filteredLines.lastOrNull { it.contains("ERROR:", ignoreCase = true) || it.contains("Error:", ignoreCase = true) }
+                        ?.substringAfter("ERROR:")?.substringAfter("Error:")?.trim()
+                        ?: filteredLines.last()
+                } else {
+                    rawMsg.substringAfter("ERROR:").substringAfter("Error:").trim()
+                }
+
                 val formattedError = when {
                     rawMsg.contains("space", ignoreCase = true) ||
                             rawMsg.contains("enospc", ignoreCase = true) ||
@@ -325,8 +498,14 @@ class DownloadWorker(
                             rawMsg.contains("disk full", ignoreCase = true) -> {
                         "Internal storage is full. Clear space and tap Retry."
                     }
-                    rawMsg.isNotBlank() -> rawMsg
-                    else -> "Download or merge failed"
+                    rawMsg.contains("empty media response", ignoreCase = true) ||
+                            rawMsg.contains("logging in", ignoreCase = true) ||
+                            rawMsg.contains("login required", ignoreCase = true) ||
+                            rawMsg.contains("Private video", ignoreCase = true) -> {
+                        "Instagram requires login for this post. Open in Browser to sign in."
+                    }
+                    cleanMsg.isNotBlank() -> cleanMsg
+                    else -> "Download failed. Tap to retry."
                 }
                 DownloadRepository.markFailed(applicationContext, downloadId, formattedError)
             }
@@ -409,17 +588,6 @@ class DownloadWorker(
     private fun saveToMediaStore(sourceFile: File, title: String, extension: String): Pair<String?, String?> {
         val resolver = applicationContext.contentResolver
         val safeTitle = sanitizeFileName(title)
-        val fileName = "$safeTitle.$extension"
-
-        val mimeType = when (extension.lowercase()) {
-            "mp4"  -> "video/mp4"
-            "webm" -> "video/webm"
-            "mkv"  -> "video/x-matroska"
-            "m4a"  -> "audio/mp4"
-            "mp3"  -> "audio/mpeg"
-            "opus" -> "audio/opus"
-            else   -> "application/octet-stream"
-        }
 
         val locationSetting = SettingsRepository.getDownloadLocation(applicationContext)
 
@@ -439,17 +607,28 @@ class DownloadWorker(
             File(downloadsDir, "VideoDownloader").apply { mkdirs() }
         }
 
-        val directFile = File(targetDir, fileName)
+        var directFile = File(targetDir, "$safeTitle.$extension")
+        var counter = 1
+        while (directFile.exists()) {
+            directFile = File(targetDir, "$safeTitle ($counter).$extension")
+            counter++
+        }
+        val fileName = directFile.name
+
+        val mimeType = when (extension.lowercase()) {
+            "mp4"  -> "video/mp4"
+            "webm" -> "video/webm"
+            "mkv"  -> "video/x-matroska"
+            "m4a"  -> "audio/mp4"
+            "mp3"  -> "audio/mpeg"
+            "opus" -> "audio/opus"
+            else   -> "application/octet-stream"
+        }
 
         var savedUriString: String? = null
         var savedPathString: String? = null
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && locationSetting != "sdcard") {
-            // Android 10+ MediaStore Insertion (single file)
-            if (directFile.exists()) {
-                try { directFile.delete() } catch (_: Exception) {}
-            }
-
             val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/VideoDownloader"
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
@@ -508,7 +687,7 @@ class DownloadWorker(
     }
 
     private fun sanitizeFileName(name: String): String {
-        return name.replace(Regex("""[\\/:*?"<>|]"""), "_").trim()
+        return com.example.videodownloader.sanitizeFileName(name)
     }
 
     private fun computeChunkProgresses(totalPercent: Int, numChunks: Int, line: String): List<Float> {

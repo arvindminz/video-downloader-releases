@@ -21,6 +21,8 @@ object YoutubeDLUtils {
     @Volatile
     private var isInitialised = false
 
+    private val initLock = Any()
+
     /**
      * Initialises both youtubedl-android AND the bundled FFmpeg.
      *
@@ -29,17 +31,40 @@ object YoutubeDLUtils {
      * this init call, yt-dlp silently skips the audio stream and you
      * end up with a silent video.
      */
-    suspend fun init(context: Context) = withContext(Dispatchers.IO) {
-        if (isInitialised) return@withContext
-        try {
+    suspend fun init(context: Context, force: Boolean = false) = withContext(Dispatchers.IO) {
+        if (isInitialised && !force) return@withContext
+        synchronized(initLock) {
+            if (isInitialised && !force) return@synchronized
             val appContext = context.applicationContext
-            YoutubeDL.getInstance().init(appContext)
-            // ── CRITICAL: initialise FFmpeg for stream merging ──
-            FFmpeg.getInstance().init(appContext)
-            isInitialised = true
-            Log.d(TAG, "YoutubeDL + FFmpeg initialised")
-        } catch (e: Exception) {
-            Log.e(TAG, "YoutubeDL / FFmpeg init failed", e)
+            try {
+                YoutubeDL.getInstance().init(appContext)
+                try {
+                    FFmpeg.getInstance().init(appContext)
+                } catch (fe: Throwable) {
+                    Log.w(TAG, "FFmpeg init warning", fe)
+                }
+                isInitialised = true
+                Log.d(TAG, "YoutubeDL + FFmpeg initialised successfully")
+            } catch (e: Throwable) {
+                Log.e(TAG, "Primary YoutubeDL init failed, clearing stale library files and retrying", e)
+                try {
+                    val dir1 = File(appContext.noBackupFilesDir, "youtubedl-android")
+                    val dir2 = File(appContext.filesDir, "youtubedl-android")
+                    if (dir1.exists()) dir1.deleteRecursively()
+                    if (dir2.exists()) dir2.deleteRecursively()
+
+                    YoutubeDL.getInstance().init(appContext)
+                    try {
+                        FFmpeg.getInstance().init(appContext)
+                    } catch (_: Throwable) {}
+                    isInitialised = true
+                    Log.d(TAG, "YoutubeDL init succeeded after stale file cleanup")
+                } catch (e2: Throwable) {
+                    Log.e(TAG, "Fatal YoutubeDL init failure after cleanup retry", e2)
+                    isInitialised = false
+                    throw Exception("Engine initialization failed: ${e2.localizedMessage ?: e2.message ?: "Unknown error"}", e2)
+                }
+            }
         }
     }
 
@@ -105,7 +130,7 @@ object YoutubeDLUtils {
 
     /**
      * Executes a YoutubeDLRequest safely, updating yt-dlp and retrying
-     * if a `--js-runtimes` or incompatible-option error is encountered.
+     * if an "instance not initialized", `--js-runtimes`, or incompatible-option error is encountered.
      */
     suspend fun execute(
         context: Context,
@@ -119,6 +144,13 @@ object YoutubeDLUtils {
             YoutubeDL.getInstance().execute(request, processId, callback)
         } catch (e: Exception) {
             val msg = e.message ?: ""
+            if (msg.contains("instance not initialized", ignoreCase = true) ||
+                msg.contains("not initialized", ignoreCase = true)
+            ) {
+                Log.w(TAG, "YoutubeDL instance not initialized error detected, forcing re-initialization...", e)
+                init(context, force = true)
+                return@withContext YoutubeDL.getInstance().execute(request, processId, callback)
+            }
             if (msg.contains("js-runtimes", ignoreCase = true) || !isUpdated) {
                 Log.w(TAG, "Execution failed, attempting yt-dlp force update and retry", e)
                 val updated = updateYtDlp(context, force = true)
@@ -159,7 +191,12 @@ object YoutubeDLUtils {
             }
 
             if (isYouTube) {
-                addOption("--extractor-args", "youtube:player_client=visionos,web")
+                addOption("--extractor-args", "youtube:player_client=android,mweb,web")
+            }
+
+            val cookieFile = createNetscapeCookieFile(context, cleanUrl)
+            if (cookieFile != null && cookieFile.exists()) {
+                addOption("--cookies", cookieFile.absolutePath)
             }
         }
 
@@ -180,7 +217,12 @@ object YoutubeDLUtils {
                 addOption("--no-check-certificates")
                 addOption("--socket-timeout", "10")
                 if (isYouTube) {
-                    addOption("--extractor-args", "youtube:player_client=visionos,web")
+                    addOption("--extractor-args", "youtube:player_client=android,mweb,web")
+                }
+
+                val cookieFile = createNetscapeCookieFile(context, cleanUrl)
+                if (cookieFile != null && cookieFile.exists()) {
+                    addOption("--cookies", cookieFile.absolutePath)
                 }
             }
             execute(context, fallbackRequest)
@@ -220,7 +262,12 @@ object YoutubeDLUtils {
                 addOption("--no-playlist")
             }
             if (isYouTube) {
-                addOption("--extractor-args", "youtube:player_client=visionos,web")
+                addOption("--extractor-args", "youtube:player_client=android,mweb,web")
+            }
+
+            val cookieFile = createNetscapeCookieFile(context, cleanUrl)
+            if (cookieFile != null && cookieFile.exists()) {
+                addOption("--cookies", cookieFile.absolutePath)
             }
         }
 
@@ -268,7 +315,12 @@ object YoutubeDLUtils {
                 addOption("--no-check-certificates")
                 addOption("--socket-timeout", "10")
                 if (isYouTube) {
-                    addOption("--extractor-args", "youtube:player_client=visionos,web")
+                    addOption("--extractor-args", "youtube:player_client=android,mweb,web")
+                }
+
+                val cookieFile = createNetscapeCookieFile(context, cleanUrl)
+                if (cookieFile != null && cookieFile.exists()) {
+                    addOption("--cookies", cookieFile.absolutePath)
                 }
             }
             execute(context, fallbackRequest)
@@ -551,7 +603,16 @@ object YoutubeDLUtils {
                         else -> resKey
                     }
 
-                    val formatSelector = if (isVideoOnly) "$fmtId+$targetAudioId" else fmtId
+                    val minH = (h * 0.75).toInt().coerceAtLeast(144)
+                    val formatSelector = if (isVideoOnly) {
+                        if (targetAudioId.isNotBlank()) {
+                            "$fmtId+$targetAudioId/$fmtId+bestaudio/bestvideo[height<=$h][height>=$minH]+bestaudio[ext=m4a]/bestvideo[height<=$h]+bestaudio"
+                        } else {
+                            "$fmtId+bestaudio/bestvideo[height<=$h][height>=$minH]+bestaudio"
+                        }
+                    } else {
+                        "$fmtId/bestvideo[height<=$h][height>=$minH]+bestaudio"
+                    }
 
                     videoFormats.add(
                         MediaFormat(
@@ -761,7 +822,7 @@ object YoutubeDLUtils {
                         0L
                     }
 
-                    val formatSelector = "bestvideo[height<=$height]+bestaudio/best[height<=$height]/best"
+                    val formatSelector = "best[height<=$height]/bestvideo[height<=$height]+bestaudio/best"
 
                     videoFormats.add(
                         MediaFormat(
@@ -795,7 +856,7 @@ object YoutubeDLUtils {
 
             videoFormats.add(
                 MediaFormat(
-                    formatId = "bestvideo+bestaudio/best",
+                    formatId = "best/bestvideo+bestaudio",
                     extension = "mp4",
                     fileSizeBytes = singleSize,
                     resolution = "Original Quality",
@@ -886,8 +947,9 @@ object YoutubeDLUtils {
             "144p"       to 144
         )
         return standardQualities.map { (label, height) ->
+            val minH = (height * 0.72).toInt().coerceAtLeast(144)
             MediaFormat(
-                formatId = "bestvideo[height=$height]+bestaudio[ext=m4a]/bestvideo[height<=$height]+bestaudio[ext=m4a]/bestvideo[height<=$height]+140/bestvideo[height<=$height]+bestaudio/best[height<=$height]/best",
+                formatId = "bestvideo[height<=$height][height>=$minH]+bestaudio[ext=m4a]/bestvideo[height<=$height]+bestaudio[ext=m4a]/bestvideo[height<=$height]+140/bestvideo[height<=$height]+bestaudio",
                 extension = "mp4",
                 fileSizeBytes = 0L,
                 resolution = label,
@@ -925,5 +987,58 @@ object YoutubeDLUtils {
                 isCombined = true
             )
         )
+    }
+
+    fun createNetscapeCookieFile(context: Context, urlStr: String): File? {
+        try {
+            val cookieManager = android.webkit.CookieManager.getInstance()
+            val cookiesStr = cookieManager.getCookie(urlStr)
+                ?: cookieManager.getCookie("https://www.instagram.com")
+                ?: cookieManager.getCookie("https://instagram.com")
+                ?: cookieManager.getCookie("https://facebook.com")
+                ?: cookieManager.getCookie("https://m.facebook.com")
+
+            if (cookiesStr.isNullOrBlank()) return null
+
+            // Only send cookie file to yt-dlp if actual authenticated session cookies exist!
+            val hasAuthToken = cookiesStr.contains("sessionid=") ||
+                    cookiesStr.contains("ds_user_id=") ||
+                    cookiesStr.contains("csrftoken=") ||
+                    cookiesStr.contains("c_user=") ||
+                    cookiesStr.contains("xs=")
+
+            if (!hasAuthToken) return null
+
+            val uri = android.net.Uri.parse(urlStr)
+            val domain = uri.host ?: "instagram.com"
+            val cleanDomain = when {
+                domain.contains("instagram.com") -> ".instagram.com"
+                domain.contains("facebook.com") -> ".facebook.com"
+                domain.startsWith(".") -> domain
+                else -> ".$domain"
+            }
+
+            val cookieFile = File(context.cacheDir, "yt_dlp_cookies_${System.currentTimeMillis()}.txt")
+            val sb = StringBuilder()
+            sb.append("# Netscape HTTP Cookie File\n")
+
+            val pairs = cookiesStr.split(";")
+            for (pair in pairs) {
+                val parts = pair.split("=", limit = 2)
+                if (parts.size == 2) {
+                    val name = parts[0].trim()
+                    val value = parts[1].trim()
+                    if (name.isNotBlank()) {
+                        val expires = (System.currentTimeMillis() / 1000) + 86400 * 30
+                        sb.append("$cleanDomain\tTRUE\t/\tFALSE\t$expires\t$name\t$value\n")
+                    }
+                }
+            }
+
+            cookieFile.writeText(sb.toString())
+            return cookieFile
+        } catch (_: Exception) {
+            return null
+        }
     }
 }

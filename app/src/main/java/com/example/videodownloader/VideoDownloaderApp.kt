@@ -20,7 +20,7 @@ class VideoDownloaderApp : Application() {
             try {
                 // Initialise bundled YoutubeDL and FFmpeg native binaries immediately
                 YoutubeDLUtils.init(this@VideoDownloaderApp)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Log.e("VideoDownloaderApp", "Failed to initialise YoutubeDL", e)
             }
         }

@@ -35,20 +35,20 @@ object PresetFormats {
         val isYouTube = isYouTubeUrl(url)
         val videoFormats = if (isYouTube) {
             listOf(
-                MediaFormat("bestvideo[height=2160]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio[ext=m4a]/bestvideo[height<=2160]+140/best[height<=2160]/best", "mp4", 0L, "2160p (4K)", "MP4 Video (4K)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
-                MediaFormat("bestvideo[height=1440]+bestaudio[ext=m4a]/bestvideo[height<=1440]+bestaudio[ext=m4a]/bestvideo[height<=1440]+140/best[height<=1440]/best", "mp4", 0L, "1440p (2K)", "MP4 Video (2K)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
-                MediaFormat("bestvideo[height=1080]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio[ext=m4a]/bestvideo[height<=1080]+140/best[height<=1080]/best", "mp4", 0L, "1080p", "MP4 Video (1080p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
-                MediaFormat("bestvideo[height=720]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio[ext=m4a]/bestvideo[height<=720]+140/best[height<=720]/best", "mp4", 0L, "720p", "MP4 Video (720p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
-                MediaFormat("bestvideo[height=480]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio[ext=m4a]/bestvideo[height<=480]+140/best[height<=480]/best", "mp4", 0L, "480p", "MP4 Video (480p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
-                MediaFormat("bestvideo[height=360]+bestaudio[ext=m4a]/bestvideo[height<=360]+bestaudio[ext=m4a]/bestvideo[height<=360]+140/best[height<=360]/best", "mp4", 0L, "360p", "MP4 Video (360p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
-                MediaFormat("bestvideo[height=240]+bestaudio[ext=m4a]/bestvideo[height<=240]+bestaudio[ext=m4a]/bestvideo[height<=240]+140/best[height<=240]/best", "mp4", 0L, "240p", "MP4 Video (240p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
-                MediaFormat("bestvideo[height=144]+bestaudio[ext=m4a]/bestvideo[height<=144]+bestaudio[ext=m4a]/bestvideo[height<=144]+140/best[height<=144]/best", "mp4", 0L, "144p", "MP4 Video (144p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true)
+                MediaFormat("bestvideo[height<=2160][height>=1441]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio[ext=m4a]/bestvideo[height<=2160]+140/bestvideo[height<=2160]+bestaudio", "mp4", 0L, "2160p (4K)", "MP4 Video (4K)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
+                MediaFormat("bestvideo[height<=1440][height>=1081]+bestaudio[ext=m4a]/bestvideo[height<=1440]+bestaudio[ext=m4a]/bestvideo[height<=1440]+140/bestvideo[height<=1440]+bestaudio", "mp4", 0L, "1440p (2K)", "MP4 Video (2K)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
+                MediaFormat("bestvideo[height<=1080][height>=721]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio[ext=m4a]/bestvideo[height<=1080]+140/bestvideo[height<=1080]+bestaudio", "mp4", 0L, "1080p", "MP4 Video (1080p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
+                MediaFormat("bestvideo[height<=720][height>=481]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio[ext=m4a]/bestvideo[height<=720]+140/bestvideo[height<=720]+bestaudio", "mp4", 0L, "720p", "MP4 Video (720p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
+                MediaFormat("bestvideo[height<=480][height>=361]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio[ext=m4a]/bestvideo[height<=480]+140/bestvideo[height<=480]+bestaudio", "mp4", 0L, "480p", "MP4 Video (480p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
+                MediaFormat("bestvideo[height<=360][height>=241]+bestaudio[ext=m4a]/bestvideo[height<=360]+bestaudio[ext=m4a]/bestvideo[height<=360]+140/bestvideo[height<=360]+bestaudio", "mp4", 0L, "360p", "MP4 Video (360p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
+                MediaFormat("bestvideo[height<=240][height>=145]+bestaudio[ext=m4a]/bestvideo[height<=240]+bestaudio[ext=m4a]/bestvideo[height<=240]+140/bestvideo[height<=240]+bestaudio", "mp4", 0L, "240p", "MP4 Video (240p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
+                MediaFormat("bestvideo[height<=144]+bestaudio[ext=m4a]/bestvideo[height<=144]+bestaudio/bestvideo[height<=144]+140/bestvideo[height<=144]+bestaudio", "mp4", 0L, "144p", "MP4 Video (144p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true)
             )
         } else {
             listOf(
-                MediaFormat("bestvideo+bestaudio/best", "mp4", 0L, "Best Quality", "MP4 Video (Best)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
-                MediaFormat("bestvideo[height<=720]+bestaudio/best[height<=720]/best", "mp4", 0L, "Medium Quality (720p)", "MP4 Video (720p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
-                MediaFormat("bestvideo[height<=480]+bestaudio/best[height<=480]/best", "mp4", 0L, "Low Quality (480p)", "MP4 Video (480p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true)
+                MediaFormat("best/bestvideo+bestaudio", "mp4", 0L, "Best Quality", "MP4 Video (Best)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
+                MediaFormat("best[height<=720]/bestvideo[height<=720]+bestaudio/best", "mp4", 0L, "Medium Quality (720p)", "MP4 Video (720p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true),
+                MediaFormat("best[height<=480]/bestvideo[height<=480]+bestaudio/best", "mp4", 0L, "Low Quality (480p)", "MP4 Video (480p)", 0.0, hasVideo = true, hasAudio = true, isCombined = true)
             )
         }
 

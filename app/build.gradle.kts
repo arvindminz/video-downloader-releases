@@ -15,14 +15,16 @@ android {
         applicationId = "com.example.videodownloader"
 //        minSdk = 31
         minSdk = 26
-        targetSdk = 37
-        versionCode = 7
-        versionName = "1.1.5"
+        targetSdk = 35
+        versionCode = 15
+        versionName = "1.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            abiFilters.addAll(setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64"))
+            abiFilters.clear()
+            abiFilters.add("arm64-v8a")
+//            abiFilters.add("armeabi-v7a")
         }
     }
 
@@ -34,9 +36,12 @@ android {
 
     buildTypes {
         release {
-            optimization {
-                enable = false
-            }
+            isMinifyEnabled = false
+            isShrinkResources = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 
@@ -101,4 +106,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    implementation("androidx.compose.material:material-icons-extended")
 }

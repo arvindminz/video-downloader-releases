@@ -49,11 +49,11 @@
 <!-- LATEST_RELEASE:END -->
 
 #### ✨ Highlights in the Latest Release
-- **Optimized ~55.5 MB APK**: ~73% smaller package footprint compared to earlier `v1.1.0–v1.1.6` builds while retaining full `yt-dlp` & `FFmpeg` support.
-- **Cinema-Grade ExoPlayer & Background Audio**: Seamless background audio playback with Android `MediaSession` status-bar controls (Prev, Play/Pause, Next, Seekbar, Close), persistent audio on Back press, double-tap ±10s seek, pinch-to-zoom, drag-and-drop playlist reordering, and scroll-up reveal Now Playing card.
-- **Smart Storage Sync & Zero-Duplicate Engine**: Strictly isolates downloads inside `Internal Storage > Download > VideoDownloader`, automatically deduplicates file cards, auto-purges externally deleted files, and uses a multi-tier thumbnail engine (remote artwork + local video-frame extraction + embedded ID3 album art).
-- **Smart Search & Input Overlay**: Dynamic Paste/Clear clipboard button, 2-column vertical history grid, and full Light/Dark Material 3 theme support.
-- **Cloudflare Edge Updates & Telemetry**: Real-time OTA updates, global broadcast announcements, closed-loop developer feedback replies, and live analytics dashboard.
+- **WhatsApp Status Saver**: Scan, view, save, and share WhatsApp status photos & videos with category tabs, All Files Access permission, and multi-app intent launcher fallbacks.
+- **Dedicated Status Viewer**: Built-in full-screen status viewer with horizontal swipe gestures (previous/next status) and ExoPlayer video preview.
+- **In-App & System Floating Mini Player**: Zero-interruption floating mini player popup inside the app allowing complete background navigation across screens, with PiP window transition when minimizing.
+- **Multi-Quality & Format Stability**: Preserved strict resolution boundaries (4K, 2K, 1080p, 720p, 480p, 360p, 240p, 144p) and domain-scoped cookie authentication for Instagram, Facebook, and YouTube.
+- **Background Title Resolution**: Background resolution of video titles during download execution, renaming files on disk/MediaStore and updating Cloudflare D1 telemetry for the Admin Dashboard.
 
 ---
 

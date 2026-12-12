@@ -126,6 +126,48 @@ object NotificationHelper {
         }
     }
 
+    fun showBroadcastNotification(context: Context, broadcastId: Int, title: String, message: String, actionUrl: String = "") {
+        val appContext = context.applicationContext
+        val notificationManager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                "broadcast_channel",
+                "App Announcements & Messages",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Important announcements and updates from admin"
+            }
+            notificationManager.createNotificationChannel(channel)
+        }
+
+        val intent = Intent(appContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("broadcast_id", broadcastId)
+            putExtra("broadcast_title", title)
+            putExtra("broadcast_message", message)
+            putExtra("broadcast_action_url", actionUrl)
+        }
+
+        val pendingIntent = PendingIntent.getActivity(
+            appContext,
+            broadcastId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(appContext, "broadcast_channel")
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+
+        notificationManager.notify(2000 + broadcastId, builder.build())
+    }
+
     fun updateNotification(context: Context) {
         val manager = context.applicationContext
             .getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

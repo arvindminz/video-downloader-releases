@@ -1,5 +1,5 @@
 [versions]
-agp = "9.2.1"
+agp = "9.5.3"
 coil = "2.7.0"
 coreKtx = "1.19.1"
 ffmpeg = "0.19.0"
